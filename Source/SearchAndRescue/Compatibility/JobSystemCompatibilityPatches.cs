@@ -579,6 +579,8 @@ namespace SearchAndRescue
             SearchAndRescueCoordinator coordinator = ___pawn?.Map?.GetComponent<SearchAndRescueCoordinator>();
             __state = coordinator?.CaptureJobEnd(___pawn) ?? default;
             coordinator?.NotifyManagedJobEnding(___pawn, ___pawn?.CurJob, condition);
+            // Before vanilla's EndCurrentJob looks for the pawn's next job, so that look sees a due rebuild.
+            coordinator?.NotifyRoutineWorkEnding(___pawn, __state, condition);
         }
 
         private static void Postfix(Pawn ___pawn, JobCondition condition, JobEndSnapshot __state)

@@ -1384,6 +1384,37 @@ namespace SearchAndRescue
             RequestScheduleRebuild(maintenance: true, delayTicks: 1);
         }
 
+        // When ordinary work ends, vanilla's EndCurrentJob can look for the pawn's next job at once, before the
+        // postfix's NotifyRoutineWorkBoundary runs: when the pawn is still moving, or the ended job was
+        // Wait_MaintainPosture or Goto. Request the rebuild here, with no delay, and permit a request-scoped rebuild
+        // this tick as an undraft does, so that look considers the responder (it is the requesting worker).
+        internal void NotifyRoutineWorkEnding(Pawn worker, JobEndSnapshot ending, JobCondition condition)
+        {
+            if (condition != JobCondition.Succeeded || worker == null ||
+                !ending.WasAutomaticRoutineWork || !WorkerOperational(worker) ||
+                !IsFieldResponder(worker) ||
+                activeClaims.HasPrimaryWorker(worker) ||
+                activeLogisticsByWorker.ContainsKey(worker) ||
+                lastKnownCareTargetCount <= 0)
+            {
+                return;
+            }
+
+            int now = Find.TickManager.TicksGame;
+            if (lastScheduleTick >= now)
+            {
+                lastScheduleTick = now - 1;
+            }
+            RequestScheduleRebuild(maintenance: true, delayTicks: 0);
+        }
+
+        // A new emergency or a newly available doctor asks for a rebuild at once, rather than waiting for the periodic
+        // one.
+        internal void NotifyEmergencyChanged()
+        {
+            RequestScheduleRebuild(maintenance: false, delayTicks: 0);
+        }
+
         internal void NotifyTreatmentWithoutEffect(Pawn doctor, Pawn patient)
         {
             Job job = doctor?.CurJob;
